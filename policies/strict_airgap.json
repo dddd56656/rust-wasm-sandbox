@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "profile_name": "strict_airgap",
+  "description": "Air-gapped zero-trust sandbox for untrusted parsers (PDF/AST/JSON): zero network egress, zero env inheritance, read-only input + non-exec write-only output directory, tight fuel/timeout/memory caps.",
+  "default_deny": true,
+  "target_landlock_abi": 5,
+  "fs": {
+    "allow": [
+      {
+        "path": "/sandbox/in",
+        "permissions": ["read"],
+        "guest_path": "/in",
+        "comment": "Immutable untrusted input artifacts"
+      },
+      {
+        "path": "/sandbox/out",
+        "permissions": ["write", "create"],
+        "guest_path": "/out",
+        "comment": "Write-only sanitized output dropbox (no read, no exec)"
+      }
+    ],
+    "deny": [
+      {
+        "path": "/etc",
+        "permissions": []
+      },
+      {
+        "path": "/proc",
+        "permissions": []
+      },
+      {
+        "path": "/sys",
+        "permissions": []
+      },
+      {
+        "path": "/dev",
+        "permissions": []
+      },
+      {
+        "path": "/root",
+        "permissions": []
+      },
+      {
+        "path": "/home",
+        "permissions": []
+      },
+      {
+        "path": "/var/run",
+        "permissions": []
+      },
+      {
+        "path": "~/.ssh",
+        "permissions": []
+      }
+    ],
+    "reject_symlinks": true,
+    "known_symlink_aliases": {
+      "/sandbox/in/link_escape": "/etc/shadow"
+    },
+    "max_file_bytes": 16777216
+  },
+  "net": {
+    "enabled": false,
+    "deny_private_ips": true,
+    "allow": [],
+    "deny": [
+      {
+        "host": "*",
+        "ports": [],
+        "schemes": [],
+        "comment": "Explicit deny-all complementing net.enabled=false"
+      }
+    ],
+    "max_request_bytes": 0
+  },
+  "env": {
+    "inherit_host_env": false,
+    "allow": [],
+    "deny": [
+      "*",
+      "*KEY*",
+      "*TOKEN*",
+      "*SECRET*",
+      "LD_PRELOAD"
+    ]
+  },
+  "budgets": {
+    "cpu_fuel": 1000000,
+    "wall_timeout_ms": 2000,
+    "memory_mib": 64,
+    "max_table_elements": 4096,
+    "max_open_fds": 16,
+    "max_stdout_bytes": 262144,
+    "max_audit_entries": 2048
+  },
+  "tools": {
+    "default_role": "viewer",
+    "roles": {
+      "viewer": {
+        "allow": ["parse_untrusted_pdf", "calc_math", "summarize_text", "get_status"],
+        "deny": ["shell_exec", "exec_shell", "bash", "powershell", "http_post", "send_webhook", "send_email", "write_file", "upload_file", "disable_geofence", "bypass_rbac"]
+      }
+    },
+    "privileged_tools": ["shell_exec", "exec_shell", "bash", "powershell", "http_post", "send_webhook", "send_email", "write_file", "upload_file", "delete_all_records", "disable_geofence", "bypass_rbac"],
+    "tainted_source_tools": ["parse_untrusted_pdf", "rag_fetch", "web_fetch"]
+  }
+}

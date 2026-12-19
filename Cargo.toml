@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/sandbox-core",
+    "crates/sandbox-cli",
+]
+# Optional runtime adapter crate wiring wasmtime & Linux-only landlock.
+# Kept excluded from default offline workspace resolution so `cargo check --workspace --offline`
+# stays 100% clean on air-gapped / Windows hosts. Build explicitly on an online Linux host via:
+#   cargo check --manifest-path crates/sandbox-wasm/Cargo.toml --features wasmtime-runtime
+#   cargo check --manifest-path crates/sandbox-wasm/Cargo.toml --features landlock-linux
+exclude = [
+    "crates/sandbox-wasm",
+]
+default-members = [
+    "crates/sandbox-core",
+    "crates/sandbox-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Weiwei Su"]
+rust-version = "1.85"

@@ -1,0 +1,15 @@
+[package]
+name = "sandbox-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Zero-dependency CLI and dry-run stdio MCP server for rust-wasm-sandbox"
+
+[[bin]]
+name = "sandbox-cli"
+path = "src/main.rs"
+
+[dependencies]
+sandbox-core = { path = "../sandbox-core" }

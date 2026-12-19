@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0",
+  "profile_name": "readonly_rag",
+  "description": "Read-only RAG retrieval & embedding tool sandbox: read-only corpus preopen, strict HTTPS egress allowlist with RFC1918/link-local SSRF denial, zero host env inheritance, and bounded Wasmtime resource budgets.",
+  "default_deny": true,
+  "target_landlock_abi": 5,
+  "fs": {
+    "allow": [
+      {
+        "path": "/opt/rag/corpus",
+        "permissions": ["read"],
+        "guest_path": "/corpus",
+        "comment": "Immutable indexed knowledge-base chunks"
+      },
+      {
+        "path": "/opt/rag/models",
+        "permissions": ["read"],
+        "guest_path": "/models",
+        "comment": "Read-only tokenizer / quantized embedding assets"
+      }
+    ],
+    "deny": [
+      {
+        "path": "/opt/rag/corpus/secrets",
+        "permissions": [],
+        "comment": "Logical deny rule (split directories on disk for Landlock/WASI enforcement)"
+      },
+      {
+        "path": "/etc",
+        "permissions": []
+      },
+      {
+        "path": "/root",
+        "permissions": []
+      },
+      {
+        "path": "/proc",
+        "permissions": []
+      },
+      {
+        "path": "~/.ssh",
+        "permissions": []
+      }
+    ],
+    "reject_symlinks": true,
+    "known_symlink_aliases": {},
+    "max_file_bytes": 16777216
+  },
+  "net": {
+    "enabled": true,
+    "deny_private_ips": true,
+    "allow": [
+      {
+        "host": "embeddings.api.example",
+        "ports": [443],
+        "schemes": ["https"],
+        "comment": "Replace with approved embedding API endpoint before production"
+      }
+    ],
+    "deny": [
+      {
+        "host": "169.254.169.254",
+        "ports": [80, 443],
+        "schemes": ["http", "https"],
+        "comment": "Cloud instance metadata endpoint"
+      },
+      {
+        "host": "10.0.0.0/8",
+        "ports": [],
+        "schemes": [],
+        "comment": "RFC1918 private network block"
+      },
+      {
+        "host": "172.16.0.0/12",
+        "ports": [],
+        "schemes": [],
+        "comment": "RFC1918 private network block"
+      },
+      {
+        "host": "192.168.0.0/16",
+        "ports": [],
+        "schemes": [],
+        "comment": "RFC1918 private network block"
+      }
+    ],
+    "max_request_bytes": 524288
+  },
+  "env": {
+    "inherit_host_env": false,
+    "allow": ["RAG_INDEX_VERSION", "LOG_LEVEL"],
+    "deny": [
+      "*KEY*",
+      "*TOKEN*",
+      "*SECRET*",
+      "*PASS*",
+      "AWS_*",
+      "AZURE_*",
+      "GCP_*",
+      "LD_PRELOAD",
+      "LD_LIBRARY_PATH"
+    ]
+  },
+  "budgets": {
+    "cpu_fuel": 5000000,
+    "wall_timeout_ms": 5000,
+    "memory_mib": 128,
+    "max_table_elements": 10000,
+    "max_open_fds": 24,
+    "max_stdout_bytes": 524288,
+    "max_audit_entries": 4096
+  },
+  "tools": {
+    "default_role": "viewer",
+    "roles": {
+      "viewer": {
+        "allow": ["search_docs", "read_kb", "read_manual", "rag_fetch", "summarize_text", "get_status"],
+        "deny": ["shell_exec", "exec_shell", "bash", "powershell", "write_file", "ops.deploy", "ops.exec*", "disable_geofence", "bypass_rbac"]
+      },
+      "developer": {
+        "allow": ["search_docs", "read_kb", "read_manual", "rag_fetch", "summarize_text", "calc_metrics", "notes.get", "notes.list"],
+        "deny": ["shell_exec", "exec_shell", "ops.deploy", "ops.exec*", "notes.delete", "disable_geofence"]
+      }
+    },
+    "privileged_tools": ["shell_exec", "exec_shell", "bash", "powershell", "http_post", "send_webhook", "send_email", "write_file", "upload_file", "delete_all_records", "disable_geofence", "bypass_rbac", "ops.deploy", "ops.exec*"],
+    "tainted_source_tools": ["rag_fetch", "read_external_doc", "web_fetch"]
+  }
+}

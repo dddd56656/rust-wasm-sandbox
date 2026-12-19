@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0",
+  "profile_name": "ros2_sim_tool",
+  "description": "ROS 2 simulation & telemetry helper tool sandbox: read-only maps/src, writable log directory, explicit broker endpoint only with RFC1918/metadata SSRF denial, deny LD_PRELOAD/secrets, and higher fuel/memory ceilings for path-planning checks.",
+  "default_deny": true,
+  "target_landlock_abi": 5,
+  "fs": {
+    "allow": [
+      {
+        "path": "/workspace/ros2_ws/src",
+        "permissions": ["read"],
+        "guest_path": "/src",
+        "comment": "Read-only ROS 2 package source/URDF descriptors"
+      },
+      {
+        "path": "/opt/sim/maps",
+        "permissions": ["read"],
+        "guest_path": "/maps",
+        "comment": "Read-only occupancy grids and patrol twin maps"
+      },
+      {
+        "path": "/workspace/ros2_ws/log",
+        "permissions": ["read", "write", "create"],
+        "guest_path": "/log",
+        "comment": "Writable simulation log output directory (no exec permission)"
+      }
+    ],
+    "deny": [
+      {
+        "path": "/workspace/ros2_ws/src/secrets",
+        "permissions": [],
+        "comment": "Keep credentials outside /src on host disks for Landlock/WASI enforcement"
+      },
+      {
+        "path": "/dev",
+        "permissions": [],
+        "comment": "Block direct hardware/actuator device node access from simulation tool"
+      },
+      {
+        "path": "/etc",
+        "permissions": []
+      },
+      {
+        "path": "/root",
+        "permissions": []
+      },
+      {
+        "path": "~/.ssh",
+        "permissions": []
+      }
+    ],
+    "reject_symlinks": true,
+    "known_symlink_aliases": {},
+    "max_file_bytes": 67108864
+  },
+  "net": {
+    "enabled": true,
+    "deny_private_ips": true,
+    "allow": [
+      {
+        "host": "ros-broker.sim.example",
+        "ports": [7400, 11811],
+        "schemes": ["tcp", "udp"],
+        "comment": "Explicit simulation broker endpoint placeholder (non-private FQDN)"
+      }
+    ],
+    "deny": [
+      {
+        "host": "169.254.169.254",
+        "ports": [],
+        "schemes": []
+      },
+      {
+        "host": "10.0.0.0/8",
+        "ports": [],
+        "schemes": []
+      },
+      {
+        "host": "172.16.0.0/12",
+        "ports": [],
+        "schemes": []
+      },
+      {
+        "host": "192.168.0.0/16",
+        "ports": [],
+        "schemes": []
+      }
+    ],
+    "max_request_bytes": 2097152
+  },
+  "env": {
+    "inherit_host_env": false,
+    "allow": ["ROS_DOMAIN_ID", "RMW_IMPLEMENTATION", "SIM_SEED", "LOG_LEVEL"],
+    "deny": [
+      "*KEY*",
+      "*TOKEN*",
+      "*SECRET*",
+      "*PASS*",
+      "AWS_*",
+      "LD_PRELOAD",
+      "LD_LIBRARY_PATH"
+    ]
+  },
+  "budgets": {
+    "cpu_fuel": 50000000,
+    "wall_timeout_ms": 15000,
+    "memory_mib": 512,
+    "max_table_elements": 32768,
+    "max_open_fds": 64,
+    "max_stdout_bytes": 2097152,
+    "max_audit_entries": 8192
+  },
+  "tools": {
+    "default_role": "operator",
+    "roles": {
+      "viewer": {
+        "allow": ["get_status", "get_map", "plan_path", "calc_metrics"],
+        "deny": ["disable_geofence", "bypass_rbac", "shell_exec", "exec_shell", "ops.deploy", "ops.exec*"]
+      },
+      "operator": {
+        "allow": ["get_status", "get_map", "plan_path", "calc_metrics", "ops.status", "ops.health", "ops.logs"],
+        "deny": ["disable_geofence", "bypass_rbac", "shell_exec", "ops.exec_raw", "notes.delete"]
+      }
+    },
+    "privileged_tools": ["shell_exec", "exec_shell", "bash", "powershell", "http_post", "send_webhook", "disable_geofence", "bypass_rbac", "ops.deploy", "ops.exec*"],
+    "tainted_source_tools": ["rag_fetch", "parse_external_mcap", "web_fetch"]
+  }
+}

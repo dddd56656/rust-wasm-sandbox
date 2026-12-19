@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "sww/*"]
+  pull_request:
+
+jobs:
+  core-and-cli:
+    name: Zero-dep core & CLI (offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust 1.85 with clippy & rustfmt
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.85"
+          components: clippy, rustfmt
+
+      - name: Validate policy JSON profiles
+        run: |
+          python3 -c '
+          import glob, json
+          files = sorted(glob.glob("policies/*.json"))
+          assert len(files) == 3, files
+          for path in files:
+              data = json.load(open(path, encoding="utf-8"))
+              assert data["schema_version"] == "1.0"
+              assert data["default_deny"] is True
+              assert 1 <= data["target_landlock_abi"] <= 5
+              assert data["budgets"]["cpu_fuel"] > 0
+              print("Policy OK:", path, data["profile_name"])
+          '
+
+      - name: Format check
+        run: cargo fmt --all --check
+
+      - name: Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets --offline -- -D warnings
+
+      - name: Test workspace (core + CLI)
+        run: cargo test --workspace --offline
+
+      - name: Smoke-test CLI commands
+        run: |
+          cargo run --release -p sandbox-cli --offline -- demo > /tmp/demo.json
+          for p in policies/*.json; do
+            cargo run --release -p sandbox-cli --offline -- check-policy --policy "$p"
+            cargo run --release -p sandbox-cli --offline -- compile-landlock --policy "$p" --abi 5 > /dev/null
+            cargo run --release -p sandbox-cli --offline -- compile-wasi --policy "$p" > /dev/null
+          done
+
+  sandbox-wasm-online:
+    name: Optional sandbox-wasm (online crates.io, Linux)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust 1.85
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.85"
+
+      - name: Check sandbox-wasm (wasmtime + landlock)
+        run: cargo check --manifest-path crates/sandbox-wasm/Cargo.toml --features "wasmtime-runtime,landlock-linux"

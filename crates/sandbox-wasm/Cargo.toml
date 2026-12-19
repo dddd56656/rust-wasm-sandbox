@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "sandbox-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Weiwei Su"]
+rust-version = "1.85"
+description = "Optional online-only runtime adapter wiring bytecodealliance/wasmtime (fuel/epoch/memory limits) and Linux-only landlock-lsm/rust-landlock over sandbox-core"
+
+# IMPORTANT:
+# This crate is excluded from the root offline workspace because its dependencies require
+# online `cargo fetch` (and `landlock` is Linux-only). Exact crates.io versions should be
+# locked via `cargo update` / `cargo check` on an online Linux host or GitHub Actions CI.
+
+[features]
+default = []
+# Requires online `cargo fetch` for wasmtime (bytecodealliance/wasmtime).
+wasmtime-runtime = ["dep:wasmtime"]
+# Linux-only unprivileged LSM sandboxing (landlock-lsm/rust-landlock).
+landlock-linux = ["dep:landlock"]
+
+[dependencies]
+sandbox-core = { path = "../sandbox-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+wasmtime = { version = "29", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock = { version = "0.4", optional = true }
